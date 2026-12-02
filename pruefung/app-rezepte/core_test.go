@@ -263,7 +263,7 @@ func TestCoreGaps(t *testing.T) {
 }
 
 func TestExamples(t *testing.T) {
-	for _, name := range []string{"steuer", "monitor"} {
+	for _, name := range []string{"steuer", "monitor", "orderdesk"} {
 		t.Run(name, func(t *testing.T) {
 			root := filepath.Join(os.Getenv("RECIPE_ROOT"), "rezepte", name+"-app", "app")
 			files := map[string]o.Datei{}

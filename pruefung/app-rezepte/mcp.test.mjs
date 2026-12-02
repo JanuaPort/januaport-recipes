@@ -6,7 +6,7 @@ import { test } from "node:test";
 import vm from "node:vm";
 
 const root = resolve(import.meta.dirname, "../..");
-const sources = ["steuer-app", "monitor-app"].map(name =>
+const sources = ["steuer-app", "monitor-app", "orderdesk-app"].map(name =>
   readFileSync(resolve(root, "rezepte", name, "app/mcp.js")));
 const mutations = {
   echo: ['if (!Object.hasOwn(message, "ok")) return;', '// Echo-Sperre entfernt'],
@@ -101,10 +101,10 @@ const answer = (f, index, value) => f.emit({ id: f.sent[index].id, ok: true, erg
 function errorIs(state, message) { assert.equal(state.status, "error"); assert.equal(state.error.message, message); }
 function clean(f) { assert.ok(f.maps.every(map => map.size === 0), "Offene Map geleert"); assert.equal(f.timers.size, 0, "Timer entfernt"); }
 
-test("Beide mcp.js sind byte-identisch", () => assert.deepEqual(sources[0], sources[1]));
+test("Alle mcp.js sind byte-identisch", () => sources.slice(1).forEach(source => assert.deepEqual(sources[0], source)));
 
 test("App-Namen passen zum Browser-Host und zu den Importanweisungen", () => {
-  for (const [folder, name] of [["steuer-app", "steuer"], ["monitor-app", "monitor"]]) {
+  for (const [folder, name] of [["steuer-app", "steuer"], ["monitor-app", "monitor"], ["orderdesk-app", "orderdesk"]]) {
     const manifest = JSON.parse(readFileSync(resolve(root, "rezepte", folder, "app/jnpt.app.json"), "utf8"));
     assert.equal(manifest.name, name);
     assert.match(manifest.name, /^[a-z0-9]{1,48}$/);
