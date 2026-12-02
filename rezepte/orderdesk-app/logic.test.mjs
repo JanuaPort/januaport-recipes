@@ -136,6 +136,12 @@ test("planFollowup Add: leere Begründung wird nicht mitgesendet", () => {
   assert.ok(!Object.hasOwn(plan.args, "begruendung"));
 });
 
+test("planFollowup Add: unbekannter Betrag oder Alter wird nicht als null gesendet", () => {
+  const plan = logic.planFollowup({ records: [] }, { ...order, amount: null, age: null }, "", today);
+  assert.ok(!Object.hasOwn(plan.args, "betrag"));
+  assert.ok(!Object.hasOwn(plan.args, "alter_tage"));
+});
+
 test("planFollowup mit Treffer: Update des neuesten Satzes mit Vorbedingung", () => {
   const response = { records: [
     hit("alt", { updated_at: "2026-11-01T08:00:00Z" }, { entscheidung: "nicht_nachfassen" }),

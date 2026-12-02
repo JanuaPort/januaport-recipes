@@ -14,15 +14,15 @@ Build noch Bibliotheken. Der Pakethelfer verwendet ausschließlich Python-Standa
 
 `mcp.test.mjs` prüft bei jedem Aufruf den echten `mcp.js`-Adapter in einem
 isolierten Node-Kontext mit Fake-WebView, HTTP und Uhr, ohne Browserstart.
-Geprüft werden beide identischen Quellen, Brückenumschlag, Echo, ID-Zuordnung,
+Geprüft werden alle drei identischen Quellen (Steuer, Monitor, Order Desk), Brückenumschlag, Echo, ID-Zuordnung,
 Fehlerklassen, 65-Sekunden-Frist und Aufräumen sowie der bisherige HTTP-/SSE-Weg.
 `--mutations` entfernt zusätzlich die Adapter-Sperren in Speicherkopien;
 insbesondere muss die entfernte Echo-Prüfung einen Assertion-Test rot machen.
-Die Steuer-App deklariert beide Fenster, der Monitor weiter den Browser.
+Die Steuer-App und die Order-Desk-App deklarieren beide Fenster, der Monitor weiter den Browser.
 Die native Prüfung im PC-Fenster steht aus.
 
-Die Browser-App-Namen sind `steuer` und `monitor`; die Quellordner bleiben
-`rezepte/steuer-app` und `rezepte/monitor-app`. App-Namen werden Hostnamen unter
+Die Browser-App-Namen sind `steuer`, `monitor` und `orderdesk`; die Quellordner bleiben
+`rezepte/steuer-app`, `rezepte/monitor-app` und `rezepte/orderdesk-app`. App-Namen werden Hostnamen unter
 `apps.<Domain>`. `mcp.test.mjs` hält Namen und Importanweisungen sowie die
 Rechtebeschreibung fest: `run_control:run_control` gilt für alle fünf
 Steuer-Werkzeuge, die Ziel-Pinrechte heißen `script:<pin>` und `desktop:<pin>`.
@@ -35,6 +35,11 @@ HTTP-Aufrufweg. Dazu `RECIPE_BROWSER` als Pfad zum Browser setzen:
 ```text
 python pruefung/app-rezepte/check.py --core <KERN_CHECKOUT> --mutations --browser
 ```
+
+Zur Order-Desk-App gehören zusätzlich `rezepte/orderdesk-app/logic.test.mjs`
+(`node --test`, reine Hilfsfunktionen und Quellregeln, läuft in jedem `check.py`-Aufruf) und
+`rezepte/orderdesk-app/browser.mjs` (läuft mit `--browser`; Kundenname-Filter, Update oder Neuanlage
+nach Auftragsnummer, Bestätigung, Konflikt, Setup-Start ohne Polling).
 
 Der Browsertest verwendet synthetische MCP-Antworten eines lokalen HTTP-Servers.
 Er ersetzt weder SSO- noch Berechtigungsprüfungen auf einer laufenden Anlage.

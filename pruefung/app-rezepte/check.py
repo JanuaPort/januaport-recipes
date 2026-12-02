@@ -50,6 +50,7 @@ def main():
         run(["node", "--test", str(HERE / "mcp.test.mjs")], ROOT)
     if args.browser:
         run(["node", str(HERE / "browser.mjs")], ROOT)
+        run(["node", str(ROOT / "rezepte" / "orderdesk-app" / "browser.mjs")], ROOT)
         if args.mutations:
             for mutation in ("confirm", "covered", "hint", "text", "read", "repeat"):
                 print("MUTATION Browser " + mutation, flush=True)

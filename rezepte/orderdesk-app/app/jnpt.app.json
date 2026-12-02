@@ -1,0 +1,8 @@
+{
+  "name": "orderdesk",
+  "fenster": "beide",
+  "modus": "a",
+  "teams": [],
+  "werkzeuge": ["demo_wawi_list_open_orders", "demo_wawi_get_order", "demo_nachfassen_search", "demo_nachfassen_add", "demo_nachfassen_update", "run_control_read", "run_control_trigger_setup"],
+  "skripte": ["desktop_echo"]
+}

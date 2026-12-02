@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Order Desk</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Order Desk</h1>
+    <p class="lead">Open orders, your follow-up list and the routines on this PC. Demo data only. Every change needs your confirmation.</p>
+  </header>
+  <p id="message" role="status" aria-live="polite"></p>
+  <section id="confirmation" hidden aria-label="Confirm action">
+    <h2>Please confirm</h2>
+    <p id="question"></p>
+    <p id="target"></p>
+    <label id="reason-label" for="reason" hidden>Reason (optional, max. 200 characters)
+      <input id="reason" type="text" maxlength="200" autocomplete="off">
+    </label>
+    <div class="actions">
+      <button id="confirm" type="button">Confirm</button>
+      <button id="cancel" type="button" class="secondary">Cancel</button>
+    </div>
+  </section>
+
+  <section aria-labelledby="orders-title">
+    <h2 id="orders-title">Open orders</h2>
+    <div class="actions" id="customers">
+      <button type="button" class="secondary" data-customer="K-1001">K-1001</button>
+      <button type="button" class="secondary" data-customer="K-1002">K-1002</button>
+      <button type="button" class="secondary" data-customer="K-1003">K-1003</button>
+    </div>
+    <form id="customer-form" class="actions" novalidate>
+      <label for="customer">Customer number</label>
+      <input id="customer" type="text" placeholder="K-1001" maxlength="6" autocomplete="off" pattern="^K-[0-9]{4}$">
+      <button type="submit">Load orders</button>
+    </form>
+    <p id="orders-status" class="status" role="status" aria-live="polite">Pick a customer to load their open orders.</p>
+    <div id="orders" class="table-wrap"></div>
+    <article id="detail" hidden aria-label="Order details">
+      <h3 id="detail-title">Order details</h3>
+      <dl id="detail-fields"></dl>
+    </article>
+  </section>
+
+  <section aria-labelledby="followups-title">
+    <h2 id="followups-title">Follow-up list</h2>
+    <button id="refresh-followups" type="button" class="secondary">Refresh</button>
+    <p id="followups-status" class="status" role="status" aria-live="polite">Loading …</p>
+    <p id="followups-notice" class="notice"></p>
+    <div id="followups" class="table-wrap"></div>
+  </section>
+
+  <section aria-labelledby="run-title">
+    <h2 id="run-title">Run on this PC</h2>
+    <p id="setups-status" class="status" role="status" aria-live="polite">Loading …</p>
+    <div id="setups"></div>
+  </section>
+</main>
+</body>
+</html>
