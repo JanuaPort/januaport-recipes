@@ -106,7 +106,7 @@ async function loadSetups() {
   $("#setups").replaceChildren();
   await loadInto(status, async () => {
     const view = await callTool("run_control_read", {});
-    if (!Array.isArray(view.items)) throw new Error("Unerwartete Zielsicht.");
+    if (!Array.isArray(view.items)) throw new Error("Unexpected answer from run control.");
     const setups = view.items.filter(item => item && item.kind === "setup");
     let blocked = false;
     for (const item of setups) {
