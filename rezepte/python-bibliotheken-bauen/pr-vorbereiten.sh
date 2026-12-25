@@ -6,6 +6,7 @@ ordner=$1
 artefakt=$2
 zweig=$3
 ziel=$4
+# Weist auch eine bestehende Paketnummer ab; muss deshalb vor dem rm -rf stehen.
 "${PYTHON:-python3}" "$rezept/bauen.py" --workflow-ordner "$ordner"
 "${PYTHON:-python3}" "$rezept/bauen.py" --pr-zweig "$zweig"
 # Der Aufrufer bildet den Zweig ausschließlich aus den numerischen Laufkennungen.
