@@ -52,7 +52,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: JanuaPort/januaport-recipes
-          ref: 8c73f151ad7b55ee8fe9b064974dc52199cc40af # Build-Rezept 0.1.0; bei Logikänderung aktualisieren
+          ref: 6990dfd1fbcdbcb5baae0c33b8675f7be8d2f34e # Build-Rezept 0.1.1; bei Logikänderung aktualisieren
           path: rezept
           persist-credentials: false
       - uses: astral-sh/setup-uv@f0ec1fc3b38f5e7cd731bb6ce540c5af426746bb # v6.1.0
@@ -99,7 +99,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: JanuaPort/januaport-recipes
-          ref: 8c73f151ad7b55ee8fe9b064974dc52199cc40af # Build-Rezept 0.1.0; bei Logikänderung aktualisieren
+          ref: 6990dfd1fbcdbcb5baae0c33b8675f7be8d2f34e # Build-Rezept 0.1.1; bei Logikänderung aktualisieren
           path: rezept
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
