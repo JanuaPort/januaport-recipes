@@ -202,6 +202,55 @@ def main(root):
         result = call(HERE / "bauen.sh", "--workflow-ordner", "linked", cwd=root)
         assert result.returncode != 0 and "workflow-link:" in result.stdout, result.stdout
         NEGATIVE.append(("workflow-link", ("--workflow-ordner", "linked"), root))
+    # Geteilte Pakete: pakete/<name>/<nummer> wird nach dem ersten Bau nie überschrieben.
+    pakete = root / "betreiber"
+    (pakete / ".git").mkdir(parents=True)
+
+    def paket(relative, vorhanden=()):
+        folder = pakete / relative
+        folder.mkdir(parents=True)
+        # Ohne Paketzeile endet auch ein mutierter Bau vor dem Netz.
+        (folder / "requirements.in").write_text("# leer\n")
+        if "requirements.lock" in vorhanden:
+            (folder / "requirements.lock").write_text("alt\n")
+        if "wheels" in vorhanden:
+            (folder / "wheels").mkdir()
+        return folder
+
+    def abgewiesen(rule, args, cwd=None):
+        result = call(HERE / "bauen.sh", *args, cwd=cwd)
+        assert result.returncode != 0 and f"{rule}:" in result.stdout, (rule, args, result.stdout)
+        NEGATIVE.append((rule, args, cwd))
+
+    for relative, vorhanden in (("pakete/demo/1", ("requirements.lock", "wheels")), ("pakete/0_b-c/999999", ("requirements.lock",)),
+                                ("pakete/" + "a" * 63 + "/10", ("wheels",)), ("tief/pakete/demo/2", ("wheels",))):
+        folder = paket(relative, vorhanden)
+        abgewiesen("paket-vorhanden", (folder, "linux"))
+        abgewiesen("paket-vorhanden", (folder, "windows"))
+        abgewiesen("paket-vorhanden", ("--workflow-ordner", relative), cwd=pakete)
+    for relative in ("pakete/auswertung", "pakete/Aus/1", "pakete/aus/01", "pakete/aus/0", "pakete/aus/1000000", "pakete/_aus/1",
+                     "pakete/a.b/1", "pakete/" + "b" * 64 + "/1", "pakete/aus/1/unter", "pakete/aus/1/unter/tiefer"):
+        folder = paket(relative)
+        abgewiesen("paket-ordner", (folder, "linux"))
+        abgewiesen("paket-ordner", ("--workflow-ordner", relative), cwd=pakete)
+    # Eine neue Nummer passiert die Sperre; erst die leere Eingabe hält den Bau an.
+    result = call(HERE / "bauen.sh", paket("pakete/neu/1"), "linux")
+    assert result.returncode != 0 and "eingabe-leer:" in result.stdout, result.stdout
+    assert call(HERE / "bauen.sh", "--workflow-ordner", "pakete/neu/1", cwd=pakete).returncode == 0
+    try:
+        (root / "paket-link").symlink_to(pakete / "pakete/demo/1", target_is_directory=True)
+    except OSError:
+        if os.name != "nt":
+            raise
+        print("SKIP paket-link: Windows erlaubt hier keine Symlinks.")
+    else:
+        abgewiesen("paket-vorhanden", (root / "paket-link", "linux"))
+    # Prüfen, Bericht und Gegenprobe lesen nur und gelten für fertige Pakete weiter.
+    fertig = paket("pakete/fertig/1")
+    lock(fertig, [wheel(fertig)])
+    for args in (("--pruefen", fertig, "linux"), ("--bericht", fertig, "linux"), ("--gegenprobe", fertig, "linux", fertig)):
+        result = call(HERE / "bauen.sh", *args)
+        assert result.returncode == 0, result.stdout
     print(f"OK: gültige Linux-/Windows-Wheels und {len(NEGATIVE)} Negativproben am echten CLI.")
 
     mutation = root / "mutation"
@@ -270,10 +319,12 @@ def main(root):
         (mutation / "bauen.py").write_text(source, encoding="utf-8", newline="\n")
     print("OK: private Index-/Python-Umgebungsoptionen am echten Kindprozess entfernt; Mutation rot.")
 
+    geladen = []
+
     def tausch_probe(module, label, *, alt, scheitert):
         """build() bis zum Tausch an einer Attrappe; scheitert das genannte rename/replace, bleibt das alte Paar am Ziel."""
         folder = root / label
-        folder.mkdir()
+        folder.mkdir(parents=True)
         (folder / "requirements.in").write_text("demo\n", encoding="ascii")
         if alt:
             (folder / "wheels").mkdir()
@@ -281,6 +332,7 @@ def main(root):
             (folder / "requirements.lock").write_text("alt\n", encoding="ascii")
 
         def attrappe(command, cwd):
+            geladen.append(command)
             if "compile" in command:
                 (cwd / "requirements.lock").write_text("neu\n", encoding="ascii")
             else:
@@ -350,6 +402,42 @@ def main(root):
     (mutation / "bauen.py").write_text(source, encoding="utf-8", newline="\n")
     print(f"OK: scheitert der Tausch (zweites rename oder Lock-replace), bleiben alte Wheels und altes Lock am Ziel; {len(rollbacks)}/{len(rollbacks)} Mutationen rot.")
 
+    def paket_bau(module, tag):
+        label = f"{tag}/pakete/demo/1"
+        geladen.clear()
+        try:
+            tausch_probe(module, label, alt=True, scheitert=None)
+        except ValueError as error:
+            assert str(error) == "paket-vorhanden: Paketnummer besteht schon. Nächste Nummer anlegen.", error
+        else:
+            raise AssertionError("bestehendes Paket überschrieben")
+        folder = root / label
+        assert not geladen, geladen
+        assert sorted(p.name for p in folder.iterdir()) == ["requirements.in", "requirements.lock", "wheels"]
+        assert (folder / "wheels" / "alt.whl").read_bytes() == b"alt"
+        assert (folder / "requirements.lock").read_text(encoding="ascii") == "alt\n"
+
+    paket_bau(load(HERE / "bauen.py", "paket"), "paket")
+    # Neue Nummer baut; alle anderen Ordner werden wie bisher überschrieben,
+    # auch ein Betreiber-Repository unterhalb eines Ordners namens pakete.
+    (root / "rest" / "pakete" / "repo" / ".git").mkdir(parents=True)
+    for label, alt in (("rest/repo/pakete/demo/2", False), ("rest/skripte/demo/1", True), ("rest/paketen/demo/1", True),
+                       ("rest/eigene/pakete", True), ("rest/pakete/repo/skripte/demo", True)):
+        folder, gescheitert = tausch_probe(load(HERE / "bauen.py", "rest"), label, alt=alt, scheitert=None)
+        assert not gescheitert and [p.name for p in (folder / "wheels").iterdir()] == ["neu.whl"], label
+        assert (folder / "requirements.lock").read_text(encoding="ascii") == "neu\n", label
+    sperre = "    package_check(folder)\n    input_check(folder)\n"
+    assert sperre in source
+    (mutation / "bauen.py").write_text(source.replace(sperre, "    input_check(folder)\n", 1), encoding="utf-8", newline="\n")
+    try:
+        paket_bau(load(mutation / "bauen.py", "paket_mutant"), "paket-mutant")
+    except AssertionError:
+        pass
+    else:
+        raise AssertionError("Mutation überlebt: Paketsperre im Bau")
+    (mutation / "bauen.py").write_text(source, encoding="utf-8", newline="\n")
+    print("OK: bestehende Paketnummer bleibt unberührt und ungeladen, andere Ordner wie bisher; Mutation rot.")
+
     def git(repo, *args):
         result = subprocess.run(["git", "-C", str(repo), *args], text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         assert result.returncode == 0, result.stdout
@@ -388,6 +476,45 @@ def main(root):
     assert result.returncode == 0, result.stdout
     assert git(repo, "rev-parse", "main") != base
     print("OK: echter Git-Adapter committet nur den PR-Zweig und zwei Ausgabepfade; main-Versuch abgewiesen; Mutation rot.")
+
+    def paket_pr(label, script, number):
+        repo = root / label
+        alt = repo / "pakete" / "demo" / "1"
+        (alt / "wheels").mkdir(parents=True)
+        (alt / "wheels" / "alt.whl").write_bytes(b"alt")
+        (alt / "requirements.lock").write_text("alt\n")
+        git(repo, "init", "-b", "main")
+        git(repo, "add", ".")
+        git(repo, "commit", "-m", "Fixture")
+        base = git(repo, "rev-parse", "main")
+        return repo, base, call(script, f"pakete/demo/{number}", valid, "wheels/1-1", "linux", cwd=repo)
+
+    def paket_pr_abgewiesen(label, script):
+        repo, base, result = paket_pr(label, script, 1)
+        assert result.returncode != 0 and "paket-vorhanden:" in result.stdout, result.stdout
+        assert git(repo, "rev-parse", "HEAD") == base and git(repo, "branch", "--show-current") == "main"
+        assert git(repo, "status", "--porcelain") == ""
+        assert (repo / "pakete/demo/1/wheels/alt.whl").read_bytes() == b"alt"
+
+    paket_pr_abgewiesen("paket-pr-alt", HERE / "pr-vorbereiten.sh")
+    repo, base, result = paket_pr("paket-pr-neu", HERE / "pr-vorbereiten.sh", 2)
+    assert result.returncode == 0, result.stdout
+    changes = set(git(repo, "diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD").splitlines())
+    assert changes == {"pakete/demo/2/requirements.lock", "pakete/demo/2/wheels/" + GOOD}, changes
+    result = call(HERE / "bauen.sh", "--bericht", "pakete/demo/2", "linux", cwd=repo)
+    assert result.returncode == 0, result.stdout
+    sperre = "    package_check(path)\n"
+    assert sperre in source
+    (mutation / "bauen.py").write_text(source.replace(sperre, "", 1), encoding="utf-8", newline="\n")
+    shutil.copyfile(HERE / "pr-vorbereiten.sh", mutation / "pr-vorbereiten.sh")
+    try:
+        paket_pr_abgewiesen("paket-pr-mutation", mutation / "pr-vorbereiten.sh")
+    except AssertionError:
+        pass
+    else:
+        raise AssertionError("Mutation überlebt: Paketsperre im PR-Schritt")
+    (mutation / "bauen.py").write_text(source, encoding="utf-8", newline="\n")
+    print("OK: PR-Schritt ersetzt keine bestehende Paketnummer, legt eine neue an; Mutation rot.")
 
 
 if __name__ == "__main__":
