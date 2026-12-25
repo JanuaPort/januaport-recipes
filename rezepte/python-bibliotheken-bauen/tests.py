@@ -228,6 +228,7 @@ def main(root):
         abgewiesen("paket-vorhanden", (folder, "linux"))
         abgewiesen("paket-vorhanden", (folder, "windows"))
         abgewiesen("paket-vorhanden", ("--workflow-ordner", relative), cwd=pakete)
+        abgewiesen("paket-vorhanden", ("--verdichten", folder))
     for relative in ("pakete/auswertung", "pakete/Aus/1", "pakete/aus/01", "pakete/aus/0", "pakete/aus/1000000", "pakete/_aus/1",
                      "pakete/a.b/1", "pakete/" + "b" * 64 + "/1", "pakete/aus/1/unter", "pakete/aus/1/unter/tiefer"):
         folder = paket(relative)
