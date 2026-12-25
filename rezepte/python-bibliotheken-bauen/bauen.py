@@ -340,6 +340,7 @@ def main():
     elif mode == "--bericht":
         print(report(folder, TARGET), end="")
     elif mode == "--verdichten":
+        package_check(folder)
         compact(folder, TARGET)
     elif mode == "--gegenprobe":
         reject(len(args) != 3, "aufruf", "Gegenprobe braucht ORDNER ZIEL PROBEORDNER.")
