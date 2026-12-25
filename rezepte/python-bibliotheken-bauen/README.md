@@ -53,6 +53,24 @@ auswertung/
 `beispiel/requirements.in` ist eine Baueingabe mit `pandas`, noch kein pinbares
 Skript. Manifest und Fachlogik ergänzt der Betreiber in seinem Repository.
 
+**Geteilte Pakete:** Nutzen mehrere Skripte dieselben Bibliotheken, baut der
+Betreiber sie einmal in seinem Repository unter `pakete/<name>/<nummer>`:
+
+```text
+pakete/
+  auswertung/            # name: a-z, 0-9, _ und -, beginnt mit Buchstabe oder Ziffer, bis 63 Zeichen
+    1/                   # nummer: 1 bis 999999, ohne führende Null
+      requirements.in
+      requirements.lock
+      wheels/
+    2/                   # jede Änderung bekommt die nächste Nummer
+```
+
+Eine gebaute Nummer überschreibt das Rezept nie. **Die Läufer verstehen den
+Paketverweis im Skript-Manifest noch nicht:** Er ist im Bau und erst mit einem
+kommenden Release nutzbar. Bis dahin lassen sich Pakete bauen und im Repository
+ablegen, ein Skript kann sie aber noch nicht nutzen.
+
 ## 2. Rollen
 
 | Wer | Tut | Tut ausdrücklich nicht |
@@ -79,7 +97,7 @@ kann uv auf dem **Baurechner** nachladen.
 | Laden | pip download | `--only-binary=:all: --require-hashes --no-deps`, Implementierung `cp`, Python 3.12 |
 | Prüfen / verdichten | Lock und Wheels | genau ein Wheel je Eintrag, richtige Version und SHA-256; Pin-Lock enthält die Hashes der gelieferten Wheels |
 | Gegenprobe | verdichtetes Lock | zweiter Download ohne pip-Cache in leeres Verzeichnis, identische Dateinamen und SHA-256 |
-| Veröffentlichen | geprüfte Artefakte | lokales Skript ersetzt die Ausgabe; Action erzeugt einen Commit auf einem neuen PR-Zweig |
+| Veröffentlichen | geprüfte Artefakte | lokales Skript ersetzt die Ausgabe (nie die einer bestehenden Paketnummer); Action erzeugt einen Commit auf einem neuen PR-Zweig |
 
 Die Auflösung entspricht:
 
@@ -144,7 +162,10 @@ Veröffentlichungsweg per PAT, Deploy-Key oder direktem Commit auf main.
 2. Workflow mit `ordner` und `ziel` starten; `ziel` ist standardmäßig `linux`,
    alternativ `windows`. Der Ordner ist relativ zum Repository ohne Punktsegmente
    oder Symlink-Anteile; je Segment Buchstaben/Zahlen/Unterstrich am Anfang,
-   danach zusätzlich Bindestrich und Punkt.
+   danach zusätzlich Bindestrich und Punkt. Für ein geteiltes Paket ist `ordner`
+   eine neue Nummer wie `pakete/auswertung/2` mit eigener `requirements.in`.
+   Liegt darin schon `requirements.lock` oder `wheels/`, bricht der Lauf ab, bevor
+   etwas geladen oder geändert wird; der PR-Schritt prüft das vor dem Ersetzen erneut.
 3. Der lesende Job baut in einem temporären Ordner, prüft und lädt nur Lock und
    Wheels als kurzlebiges Workflow-Artefakt hoch. Die angeforderten Pakete werden
    nicht installiert.
@@ -164,7 +185,9 @@ Skriptordner, auch bei unterschiedlichen Zielen. Lokale Betreiber starten je
 Ordner nur einen Build. **Idempotenz:** Jeder Lauf löst die aktuelle passende
 Paketmenge frisch auf. Für dieselben Wheels/Lock entsteht kein neuer Commit
 oder PR; ein noch offener PR wird nicht automatisch wiederverwendet. Ohne
-Versionsangaben kann ein späterer Lauf neuere Versionen liefern. Bei Build- oder
+Versionsangaben kann ein späterer Lauf neuere Versionen liefern. Bei geteilten
+Paketen gibt es keinen zweiten Lauf je Nummer: Er bricht mit `paket-vorhanden`
+ab, auch wenn sich nichts geändert hätte. Bei Build- oder
 Prüffehlern vor der Veröffentlichung bleibt die bisherige Ausgabe erhalten;
 das Ersetzen beider Ausgaben ist keine Dateisystemtransaktion.
 
@@ -229,6 +252,8 @@ weder Code noch Prüfregeln.
 | Eingabeoption, URL oder privater Index | lokale Eingabeprüfung | Abbruch vor Auflösung; Betreiber korrigiert |
 | Lock-/Tag-/Hash-Abweichung, fehlendes oder zusätzliches Wheel | lokale Prüfung bzw. Gegenprobe | Abbruch; Betreiber prüft Paket/Version und baut neu |
 | Größe oder Dateizahl überschritten | ZIP-Inhalt gelesen | Abbruch; Paketmenge verkleinern |
+| Paketnummer besteht schon (`requirements.lock` oder `wheels/` liegen dort) | lokale Prüfung vor Bau und PR-Schritt | „paket-vorhanden: Paketnummer besteht schon. Nächste Nummer anlegen.“; nichts geladen oder geändert. Betreiber legt die nächste Nummer an. Blieb nach einem hart abgebrochenen lokalen Lauf ein halbes, nie committetes Paket liegen, darf er es selbst entfernen |
+| Ordner unter `pakete/` passt nicht zur Form (z. B. `pakete/auswertung`, `pakete/Aus/01`, Unterordner einer Nummer) | lokale Prüfung vor Bau und PR-Schritt | Abbruch `paket-ordner`; Betreiber wählt `pakete/<name>/<nummer>` |
 | uv-Version anders | Versionsprüfung | uv 0.11.3 bereitstellen |
 | PyPI/GitHub nicht erreichbar | Unterprozessfehler | Lauf gescheitert, nach Klärung erneut starten |
 | Ausgabe lässt sich nicht tauschen (Umbenennen oder Lock scheitert) | Dateisystemfehler beim Tausch | neue Wheels verworfen, alte Wheels und altes Lock bleiben unverändert; Ursache klären, neu bauen |
@@ -240,7 +265,8 @@ weder Code noch Prüfregeln.
 
 - [ ] `bash rezepte/python-bibliotheken-bauen/test.sh`: Offline-Fixtures für gültige
   Tags, falsche Python-Fassung, musllinux, glibc 2.42, arm64, sdist, Lock ↔ Wheels,
-  Hashabweichungen, Größen-/Dateigrenze, unzulässige Eingaben und Git-PR-Zweig.
+  Hashabweichungen, Größen-/Dateigrenze, unzulässige Eingaben, Git-PR-Zweig und
+  die Sperre bestehender Paketnummern in Bau und PR-Schritt.
 - [ ] Mutationsproben entfernen jede geprüfte Sperre in einer temporären Kopie;
   die zugehörige Verbotsassertion wird rot, unveränderte Fassung wieder grün.
 - [ ] shellcheck für Shell-Dateien, actionlint für Workflow.
@@ -262,6 +288,15 @@ Workflow aufgerufen. Der Build ist keine Herkunfts-, Schadcode- oder Lizenzprüf
 Die Hash-Pflicht bindet die ausgewählten Bytes an das Lock, der menschliche Pin an
 den Commit. Auch ein korrekt gehashtes Paket kann schädlich sein.
 
+Geteilte Pakete sind nur offline geprüft, ein Anlagenbeleg fehlt; die Läufer
+verstehen den Paketverweis im Skript-Manifest noch nicht (im Bau, erst mit einem
+kommenden Release nutzbar). Die Sperre gilt für Bau und PR-Schritt dieses Rezepts
+am ausgecheckten Stand. Sie erkennt keinen noch nicht gemergten PR mit derselben
+Nummer und hindert niemanden, Paketdateien per Git zu ändern; darauf achtet der
+Mensch beim Review. `pakete` zählt ab dem Wurzelordner des Git-Repositories, ohne
+Git ab dem Dateisystem. Andere Ordner unter einem `pakete/` im Repository weist
+der Bau ebenfalls ab.
+
 Das Rezept installiert keine Wheels und führt keinen Code aus den angeforderten
 Paketen aus. Seine lokale
 Prüfung ersetzt die Prüfung des Läufers nicht: vollständige Archivhärtung,
@@ -280,6 +315,7 @@ Eingang im Chat; Berichte beschränken sich auf Pakete, Versionen und Zähler.
 
 Temporäre Build- und Testordner werden beim normalen Ende entfernt; Workflow-
 Artefakte laufen nach einem Tag ab. Alte Ausgaben ersetzt ein erfolgreicher
-Build, die Historie bleibt im Betreiber-Repository. Der Betreiber bestimmt
+Build (bestehende Paketnummern bleiben stehen), die Historie bleibt im
+Betreiber-Repository. Der Betreiber bestimmt
 dessen Sichtbarkeit. Der Läufer räumt unbenutzte Bibliotheks-Locks nach seinem
 Vertrag auf; dieses Rezept greift dort nicht ein.

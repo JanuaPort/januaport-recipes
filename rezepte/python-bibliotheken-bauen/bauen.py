@@ -35,6 +35,20 @@ def target_check(target):
     reject(target not in ("linux", "windows"), "ziel", "Ziel muss linux oder windows sein.")
 
 
+def package_check(folder):
+    # Skripte nennen eine Paketnummer als festen Stand, deshalb wird sie nie neu gebaut.
+    # "pakete" zählt nur innerhalb des Betreiber-Repositories, nicht darüber im Dateisystem.
+    root = next((p for p in folder.parents if (p / ".git").exists()), None)
+    parts = folder.relative_to(root).parts if root else folder.parts
+    if "pakete" not in parts[:-1]:
+        return
+    package = (len(parts) >= 3 and parts[-3] == "pakete"
+               and re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,62}", parts[-2])
+               and re.fullmatch(r"[1-9][0-9]{0,5}", parts[-1]))
+    reject(not package, "paket-ordner", "Unter pakete/ nur pakete/<name>/<nummer>: Name aus a-z, 0-9, _, -; Nummer ab 1 ohne führende Null.")
+    reject(any(os.path.lexists(folder / n) for n in ("requirements.lock", "wheels")), "paket-vorhanden", "Paketnummer besteht schon. Nächste Nummer anlegen.")
+
+
 def workflow_folder(value):
     reject(not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9._-]*(?:/[A-Za-z0-9_][A-Za-z0-9._-]*)*", value),
            "workflow-ordner", "Relativer Skriptordner ohne Punktsegmente; Zeichen: Buchstaben, Zahlen, _, -, . und /.")
@@ -42,6 +56,7 @@ def workflow_folder(value):
     for part in value.split("/"):
         path /= part
         reject(path.is_symlink(), "workflow-link", "Skriptordner enthält einen Symlink.")
+    package_check(path)
     return path
 
 
@@ -257,6 +272,7 @@ def publish(stage, folder):
 
 
 def build(folder, target):
+    package_check(folder)
     input_check(folder)
     output_check(folder)
     version_check()
@@ -324,6 +340,7 @@ def main():
     elif mode == "--bericht":
         print(report(folder, TARGET), end="")
     elif mode == "--verdichten":
+        package_check(folder)
         compact(folder, TARGET)
     elif mode == "--gegenprobe":
         reject(len(args) != 3, "aufruf", "Gegenprobe braucht ORDNER ZIEL PROBEORDNER.")
