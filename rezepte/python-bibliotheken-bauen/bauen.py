@@ -41,12 +41,19 @@ def package_check(folder):
     root = next((p for p in folder.parents if (p / ".git").exists()), None)
     parts = folder.relative_to(root).parts if root else folder.parts
     if "pakete" not in parts[:-1]:
-        return
+        return False
     package = (len(parts) >= 3 and parts[-3] == "pakete"
                and re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,62}", parts[-2])
                and re.fullmatch(r"[1-9][0-9]{0,5}", parts[-1]))
     reject(not package, "paket-ordner", "Unter pakete/ nur pakete/<name>/<nummer>: Name aus a-z, 0-9, _, -; Nummer ab 1 ohne führende Null.")
     reject(any(os.path.lexists(folder / n) for n in ("requirements.lock", "wheels")), "paket-vorhanden", "Paketnummer besteht schon. Nächste Nummer anlegen.")
+    # Läufer und Gateway weisen einen Paketordner ab, der mehr als Lock und Wheels enthält.
+    reject(folder.is_dir() and any(folder.iterdir()), "paket-inhalt", "Im Nummernordner liegen nur Lock und Wheels. requirements.in gehört nach pakete/<name>/.")
+    return True
+
+
+def input_folder(folder):
+    return folder.parent if package_check(folder) else folder
 
 
 def workflow_folder(value):
@@ -272,14 +279,14 @@ def publish(stage, folder):
 
 
 def build(folder, target):
-    package_check(folder)
-    input_check(folder)
+    source = input_folder(folder)
+    input_check(source)
     output_check(folder)
     version_check()
     # Beide Downloads frisch; vorhandene Ergebnisse bleiben bei Fehler erhalten.
-    with tempfile.TemporaryDirectory(prefix=".wheels-bau-", dir=folder) as temporary:
+    with tempfile.TemporaryDirectory(prefix=".wheels-bau-", dir=source) as temporary:
         stage = Path(temporary)
-        shutil.copyfile(folder / "requirements.in", stage / "requirements.in")
+        shutil.copyfile(source / "requirements.in", stage / "requirements.in")
         platform = "x86_64-manylinux_2_28" if target == "linux" else "x86_64-pc-windows-msvc"
         run(["uv", "--no-config", "pip", "compile", "requirements.in", "--python-version", "3.12",
              "--python-platform", platform, "--generate-hashes", "--no-header", "--no-annotate",
@@ -310,6 +317,7 @@ def build(folder, target):
         compare(stage, target, probe)
         summary = report(stage, target)
         output_check(folder)
+        folder.mkdir(exist_ok=True)
         publish(stage, folder)
         print(summary, end="")
 
@@ -335,7 +343,7 @@ def main():
         _, size, files, _ = verify(folder, TARGET)
         print(f"OK: {size} Bytes installiert, {files} Dateien.")
     elif mode == "--eingabe":
-        input_check(folder)
+        input_check(input_folder(folder))
         output_check(folder)
     elif mode == "--bericht":
         print(report(folder, TARGET), end="")

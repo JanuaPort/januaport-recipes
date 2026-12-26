@@ -4,7 +4,7 @@ titel: Python-Bibliotheken bequem als Wheels und Hash-Lock bauen
 ziel: Der Betreiber nennt Pakete, der Build liefert geprüfte Wheels und ein Lock als Pull Request für Skript-Pins.
 stufe: 2
 stand: erprobt
-version: 0.1.1
+version: 0.1.2
 jnpt_ab: "0.85.0"
 muster: [skript-als-abnehmer]
 integrationen: []
@@ -59,17 +59,27 @@ Betreiber sie einmal in seinem Repository unter `pakete/<name>/<nummer>`:
 ```text
 pakete/
   auswertung/            # name: a-z, 0-9, _ und -, beginnt mit Buchstabe oder Ziffer, bis 63 Zeichen
-    1/                   # nummer: 1 bis 999999, ohne führende Null
-      requirements.in
+    requirements.in      # vom Betreiber: Eingabe für die nächste Nummer
+    1/                   # gebaut; nummer: 1 bis 999999, ohne führende Null
       requirements.lock
       wheels/
     2/                   # jede Änderung bekommt die nächste Nummer
 ```
 
-Eine gebaute Nummer überschreibt das Rezept nie. **Die Läufer verstehen den
-Paketverweis im Skript-Manifest noch nicht:** Er ist im Bau und erst mit einem
-kommenden Release nutzbar. Bis dahin lassen sich Pakete bauen und im Repository
-ablegen, ein Skript kann sie aber noch nicht nutzen.
+Im Nummernordner liegen nur Lock und Wheels; mit jeder weiteren Datei weisen
+Gateway und Läufer das Paket ab. Eine gebaute Nummer überschreibt das Rezept nie.
+
+Ein Skript nutzt das Paket über sein Manifest und hat dann kein eigenes Lock und
+kein `wheels/`:
+
+```yaml
+requirements: pakete/auswertung/1/requirements.lock
+```
+
+Skript und Paket liegen im selben Commit. Für zentrale Skript-Pins braucht das
+JanuaPort ab 1.22.0 und den Skript-Läufer ab 1.5.0. **Desktop-Pins können
+geteilte Pakete noch nicht nutzen**, das kommt mit einem späteren Release der
+Läufer für Windows und Linux.
 
 ## 2. Rollen
 
@@ -163,8 +173,9 @@ Veröffentlichungsweg per PAT, Deploy-Key oder direktem Commit auf main.
    alternativ `windows`. Der Ordner ist relativ zum Repository ohne Punktsegmente
    oder Symlink-Anteile; je Segment Buchstaben/Zahlen/Unterstrich am Anfang,
    danach zusätzlich Bindestrich und Punkt. Für ein geteiltes Paket ist `ordner`
-   eine neue Nummer wie `pakete/auswertung/2` mit eigener `requirements.in`.
-   Liegt darin schon `requirements.lock` oder `wheels/`, bricht der Lauf ab, bevor
+   eine neue Nummer wie `pakete/auswertung/2`; der Ordner muss noch nicht bestehen.
+   Die Eingabe kommt aus `pakete/auswertung/requirements.in`.
+   Liegt im Nummernordner schon etwas, bricht der Lauf ab, bevor
    etwas geladen oder geändert wird; der PR-Schritt prüft das vor dem Ersetzen erneut.
 3. Der lesende Job baut in einem temporären Ordner, prüft und lädt nur Lock und
    Wheels als kurzlebiges Workflow-Artefakt hoch. Die angeforderten Pakete werden
@@ -253,6 +264,7 @@ weder Code noch Prüfregeln.
 | Lock-/Tag-/Hash-Abweichung, fehlendes oder zusätzliches Wheel | lokale Prüfung bzw. Gegenprobe | Abbruch; Betreiber prüft Paket/Version und baut neu |
 | Größe oder Dateizahl überschritten | ZIP-Inhalt gelesen | Abbruch; Paketmenge verkleinern |
 | Paketnummer besteht schon (`requirements.lock` oder `wheels/` liegen dort) | lokale Prüfung vor Bau und PR-Schritt | „paket-vorhanden: Paketnummer besteht schon. Nächste Nummer anlegen.“; nichts geladen oder geändert. Betreiber legt die nächste Nummer an. Blieb nach einem hart abgebrochenen lokalen Lauf ein halbes, nie committetes Paket liegen, darf er es selbst entfernen |
+| Im Nummernordner liegt etwas, z. B. `requirements.in` | lokale Prüfung vor Bau und PR-Schritt | Abbruch `paket-inhalt`; Betreiber legt `requirements.in` nach `pakete/<name>/` |
 | Ordner unter `pakete/` passt nicht zur Form (z. B. `pakete/auswertung`, `pakete/Aus/01`, Unterordner einer Nummer) | lokale Prüfung vor Bau und PR-Schritt | Abbruch `paket-ordner`; Betreiber wählt `pakete/<name>/<nummer>` |
 | uv-Version anders | Versionsprüfung | uv 0.11.3 bereitstellen |
 | PyPI/GitHub nicht erreichbar | Unterprozessfehler | Lauf gescheitert, nach Klärung erneut starten |
@@ -266,7 +278,8 @@ weder Code noch Prüfregeln.
 - [ ] `bash rezepte/python-bibliotheken-bauen/test.sh`: Offline-Fixtures für gültige
   Tags, falsche Python-Fassung, musllinux, glibc 2.42, arm64, sdist, Lock ↔ Wheels,
   Hashabweichungen, Größen-/Dateigrenze, unzulässige Eingaben, Git-PR-Zweig und
-  die Sperre bestehender Paketnummern in Bau und PR-Schritt.
+  die Sperre bestehender Paketnummern und fremder Dateien im Nummernordner in Bau
+  und PR-Schritt.
 - [ ] Mutationsproben entfernen jede geprüfte Sperre in einer temporären Kopie;
   die zugehörige Verbotsassertion wird rot, unveränderte Fassung wieder grün.
 - [ ] shellcheck für Shell-Dateien, actionlint für Workflow.
@@ -288,9 +301,7 @@ Workflow aufgerufen. Der Build ist keine Herkunfts-, Schadcode- oder Lizenzprüf
 Die Hash-Pflicht bindet die ausgewählten Bytes an das Lock, der menschliche Pin an
 den Commit. Auch ein korrekt gehashtes Paket kann schädlich sein.
 
-Geteilte Pakete sind nur offline geprüft, ein Anlagenbeleg fehlt; die Läufer
-verstehen den Paketverweis im Skript-Manifest noch nicht (im Bau, erst mit einem
-kommenden Release nutzbar). Die Sperre gilt für Bau und PR-Schritt dieses Rezepts
+Für geteilte Pakete fehlt der Anlagenbeleg noch. Die Sperre gilt für Bau und PR-Schritt dieses Rezepts
 am ausgecheckten Stand. Sie erkennt keinen noch nicht gemergten PR mit derselben
 Nummer und hindert niemanden, Paketdateien per Git zu ändern; darauf achtet der
 Mensch beim Review. `pakete` zählt ab dem Wurzelordner des Git-Repositories, ohne

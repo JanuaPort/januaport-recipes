@@ -16,7 +16,9 @@ Ein lokaler Build zur Zeit; Linux- und Windows-Ziele in getrennte Skriptordner l
 Nutzen mehrere Skripte dieselben Bibliotheken, baue ein geteiltes Paket unter
 `pakete/<name>/<nummer>` (name aus a-z, 0-9, _ und -; nummer ab 1 ohne führende Null).
 Ändere nie eine bestehende Nummer und lösche keine, um sie neu zu bauen; lege die
-nächste Nummer mit eigener `requirements.in` an.
-Sage dem Menschen ehrlich: Die Läufer verstehen den Paketverweis im Skript-Manifest
-noch nicht. Er ist im Bau und erst mit einem kommenden Release nutzbar; erfinde
-keine Manifest-Angabe dafür.
+nächste Nummer an. Die Eingabe steht in `pakete/<name>/requirements.in`, nie im
+Nummernordner; dort liegen nur `requirements.lock` und `wheels/`.
+Das Skript verweist im Manifest mit
+`requirements: pakete/<name>/<nummer>/requirements.lock` und hat dann kein eigenes
+Lock und kein `wheels/`. Das braucht JanuaPort ab 1.22.0 und den Skript-Läufer ab
+1.5.0. Sage dem Menschen ehrlich: Desktop-Pins können das noch nicht.
