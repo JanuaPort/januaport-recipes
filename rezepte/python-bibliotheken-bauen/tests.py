@@ -210,7 +210,7 @@ def main(root):
         folder = pakete / relative
         folder.mkdir(parents=True)
         # Ohne Paketzeile endet auch ein mutierter Bau vor dem Netz.
-        (folder / "requirements.in").write_text("# leer\n")
+        (folder.parent / "requirements.in").write_text("# leer\n")
         if "requirements.lock" in vorhanden:
             (folder / "requirements.lock").write_text("alt\n")
         if "wheels" in vorhanden:
@@ -238,6 +238,15 @@ def main(root):
     result = call(HERE / "bauen.sh", paket("pakete/neu/1"), "linux")
     assert result.returncode != 0 and "eingabe-leer:" in result.stdout, result.stdout
     assert call(HERE / "bauen.sh", "--workflow-ordner", "pakete/neu/1", cwd=pakete).returncode == 0
+    # Der Nummernordner muss nicht existieren.
+    result = call(HERE / "bauen.sh", pakete / "pakete/neu/2", "linux")
+    assert result.returncode != 0 and "eingabe-leer:" in result.stdout, result.stdout
+    # Läufer und Gateway nehmen im Paketordner nur Lock und Wheels an: Eingabe und anderes gehören nicht hinein.
+    for index, name in enumerate(("requirements.in", "README.md"), start=1):
+        folder = paket(f"pakete/eingabe/{index}")
+        (folder / name).write_text("# leer\n")
+        abgewiesen("paket-inhalt", (folder, "linux"))
+        abgewiesen("paket-inhalt", ("--workflow-ordner", f"pakete/eingabe/{index}"), cwd=pakete)
     try:
         (root / "paket-link").symlink_to(pakete / "pakete/demo/1", target_is_directory=True)
     except OSError:
@@ -322,13 +331,14 @@ def main(root):
 
     geladen = []
 
-    def tausch_probe(module, label, *, alt, scheitert):
+    def tausch_probe(module, label, *, alt, scheitert, geteilt=False):
         """build() bis zum Tausch an einer Attrappe; scheitert das genannte rename/replace, bleibt das alte Paar am Ziel."""
         folder = root / label
-        folder.mkdir(parents=True)
-        (folder / "requirements.in").write_text("demo\n", encoding="ascii")
+        eingabe = folder.parent if geteilt else folder
+        eingabe.mkdir(parents=True)
+        (eingabe / "requirements.in").write_text("demo\n", encoding="ascii")
         if alt:
-            (folder / "wheels").mkdir()
+            (folder / "wheels").mkdir(parents=True)
             (folder / "wheels" / "alt.whl").write_bytes(b"alt")
             (folder / "requirements.lock").write_text("alt\n", encoding="ascii")
 
@@ -407,14 +417,14 @@ def main(root):
         label = f"{tag}/pakete/demo/1"
         geladen.clear()
         try:
-            tausch_probe(module, label, alt=True, scheitert=None)
+            tausch_probe(module, label, alt=True, scheitert=None, geteilt=True)
         except ValueError as error:
             assert str(error) == "paket-vorhanden: Paketnummer besteht schon. Nächste Nummer anlegen.", error
         else:
             raise AssertionError("bestehendes Paket überschrieben")
         folder = root / label
         assert not geladen, geladen
-        assert sorted(p.name for p in folder.iterdir()) == ["requirements.in", "requirements.lock", "wheels"]
+        assert sorted(p.name for p in folder.iterdir()) == ["requirements.lock", "wheels"]
         assert (folder / "wheels" / "alt.whl").read_bytes() == b"alt"
         assert (folder / "requirements.lock").read_text(encoding="ascii") == "alt\n"
 
@@ -422,14 +432,18 @@ def main(root):
     # Neue Nummer baut; alle anderen Ordner werden wie bisher überschrieben,
     # auch ein Betreiber-Repository unterhalb eines Ordners namens pakete.
     (root / "rest" / "pakete" / "repo" / ".git").mkdir(parents=True)
-    for label, alt in (("rest/repo/pakete/demo/2", False), ("rest/skripte/demo/1", True), ("rest/paketen/demo/1", True),
+    folder, gescheitert = tausch_probe(load(HERE / "bauen.py", "neu"), "rest/repo/pakete/demo/2", alt=False, scheitert=None, geteilt=True)
+    assert not gescheitert and sorted(p.name for p in folder.iterdir()) == ["requirements.lock", "wheels"]
+    assert [p.name for p in (folder / "wheels").iterdir()] == ["neu.whl"]
+    assert sorted(p.name for p in folder.parent.iterdir()) == ["2", "requirements.in"]
+    for label, alt in (("rest/skripte/demo/1", True), ("rest/paketen/demo/1", True),
                        ("rest/eigene/pakete", True), ("rest/pakete/repo/skripte/demo", True)):
         folder, gescheitert = tausch_probe(load(HERE / "bauen.py", "rest"), label, alt=alt, scheitert=None)
         assert not gescheitert and [p.name for p in (folder / "wheels").iterdir()] == ["neu.whl"], label
         assert (folder / "requirements.lock").read_text(encoding="ascii") == "neu\n", label
-    sperre = "    package_check(folder)\n    input_check(folder)\n"
+    sperre = "    source = input_folder(folder)\n    input_check(source)\n"
     assert sperre in source
-    (mutation / "bauen.py").write_text(source.replace(sperre, "    input_check(folder)\n", 1), encoding="utf-8", newline="\n")
+    (mutation / "bauen.py").write_text(source.replace(sperre, "    source = folder.parent if folder.parent.parent.name == 'pakete' else folder\n    input_check(source)\n", 1), encoding="utf-8", newline="\n")
     try:
         paket_bau(load(mutation / "bauen.py", "paket_mutant"), "paket-mutant")
     except AssertionError:
