@@ -301,7 +301,11 @@ Workflow aufgerufen. Der Build ist keine Herkunfts-, Schadcode- oder Lizenzprüf
 Die Hash-Pflicht bindet die ausgewählten Bytes an das Lock, der menschliche Pin an
 den Commit. Auch ein korrekt gehashtes Paket kann schädlich sein.
 
-Für geteilte Pakete fehlt der Anlagenbeleg noch. Die Sperre gilt für Bau und PR-Schritt dieses Rezepts
+Geteilte Pakete sind am 26.12.2026 auf einer Anlage mit JanuaPort 1.22.0 und
+Skript-Läufer 1.5.0 belegt: zwei Skripte mit Paket 1, danach nur eines auf Paket 2
+umgestellt; das andere behielt seine Version. Für Desktop-Pins fehlt der Beleg.
+
+Die Sperre gilt für Bau und PR-Schritt dieses Rezepts
 am ausgecheckten Stand. Sie erkennt keinen noch nicht gemergten PR mit derselben
 Nummer und hindert niemanden, Paketdateien per Git zu ändern; darauf achtet der
 Mensch beim Review. `pakete` zählt ab dem Wurzelordner des Git-Repositories, ohne
