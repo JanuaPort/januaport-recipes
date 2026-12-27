@@ -4,7 +4,7 @@ titel: Python-Bibliotheken bequem als Wheels und Hash-Lock bauen
 ziel: Der Betreiber nennt Pakete, der Build liefert geprüfte Wheels und ein Lock als Pull Request für Skript-Pins.
 stufe: 2
 stand: erprobt
-version: 0.1.2
+version: 0.1.3
 jnpt_ab: "0.85.0"
 muster: [skript-als-abnehmer]
 integrationen: []
@@ -18,7 +18,9 @@ beisteller: [januaport-plugins/script-runner, januaport-plugins/desktop-runner]
 **Erprobt** für Linux-Server-Pins, Stufe 2 „Gemeinsam bauen“: Am Showcase wurde am
 29.10.2026 ein so gebauter Skriptordner (`pandas_echo`) gepinnt, ging auf `ready` und
 lieferte über `/mcp` das erwartete Ergebnis (JanuaPort/januaport#1230). `jnpt_ab` benennt
-die dokumentierte Gateway-Basis. Für Desktop-Pins ist dieser Weg durchdacht, nicht belegt.
+die dokumentierte Gateway-Basis. Für Desktop-Pins ist am 27.12.2026 auf einem
+Windows-Testgerät ein geteiltes, reines Python-Paket belegt. Ein mit Ziel `windows`
+gebautes Lock mit Binär-Wheels ist dort durchdacht, nicht belegt.
 
 Das Muster `skript-als-abnehmer` (`wissen_get muster/skript-als-abnehmer`)
 beschreibt Python als begrenzten Werkzeug-Abnehmer und die Freigabe durch einen
@@ -76,10 +78,17 @@ kein `wheels/`:
 requirements: pakete/auswertung/1/requirements.lock
 ```
 
-Skript und Paket liegen im selben Commit. Für zentrale Skript-Pins braucht das
-JanuaPort ab 1.22.0 und den Skript-Läufer ab 1.5.0. **Desktop-Pins können
-geteilte Pakete noch nicht nutzen**, das kommt mit einem späteren Release der
-Läufer für Windows und Linux.
+Skript und Paket liegen im selben Commit. Das braucht JanuaPort ab 1.22.0 und:
+
+| Pin läuft auf | Läufer ab | Pin aus Git |
+|---|---|---|
+| Skript-Läufer (zentral) | Skript-Läufer 1.5.0 | ja |
+| Windows-Gerät | Windows-Läufer 1.2.0 | ja, mit Skript-Läufer ab 1.6.0 |
+| Linux-Server (Sandbox-Pin) | Linux-Läufer 0.3.1 | nein, nur aus dem Skript-Speicher |
+
+Den Ordner `pakete/` im Skript-Speicher füllt ein Mensch per Import; eine KI kann
+dort nichts anlegen. Ein Paket mit Binär-Wheels passt nur zu dem Ziel, für das es
+gebaut ist. Skripte für Windows und Linux brauchen dann getrennte Pakete.
 
 ## 2. Rollen
 
@@ -289,7 +298,8 @@ weder Code noch Prüfregeln.
 - [x] Echter sdist-Negativlauf mit verständlicher Meldung ([Lauf 40834366190](https://github.com/JanuaPort/januaport-recipes/actions/runs/40834366190), 29.10.).
 - [x] Nach Merge: Abnahme am Showcase, Pin eines so gebauten Skriptordners
   freigeben; `unknown` → `ready` (belegt 29.10., JanuaPort/januaport#1230). Damit Rezept „erprobt“ für Linux.
-- [ ] Separater Desktop-Beleg: bis dahin Windows ausdrücklich durchdacht.
+- [x] Desktop-Beleg für ein geteiltes, reines Python-Paket (27.12.2026).
+- [ ] Desktop-Beleg für ein Lock mit Binär-Wheels: bis dahin ausdrücklich durchdacht.
 
 Ein lokaler pandas-Lauf ersetzt weder einen Action-Lauf mit PR noch den Anlagenbeleg.
 
@@ -303,7 +313,11 @@ den Commit. Auch ein korrekt gehashtes Paket kann schädlich sein.
 
 Geteilte Pakete sind am 26.12.2026 auf einer Anlage mit JanuaPort 1.22.0 und
 Skript-Läufer 1.5.0 belegt: zwei Skripte mit Paket 1, danach nur eines auf Paket 2
-umgestellt; das andere behielt seine Version. Für Desktop-Pins fehlt der Beleg.
+umgestellt; das andere behielt seine Version. Derselbe Ablauf ist
+am 27.12.2026 mit JanuaPort ab 1.23.0 auf einem Windows-Testgerät (Windows-Läufer
+1.2.0, Pin aus Git) und einer Linux-Test-VM (Linux-Läufer 0.3.0, Skript-Speicher)
+belegt. Es war jeweils ein reines Python-Paket, Binär-Wheels im geteilten Paket sind
+nicht belegt.
 
 Die Sperre gilt für Bau und PR-Schritt dieses Rezepts
 am ausgecheckten Stand. Sie erkennt keinen noch nicht gemergten PR mit derselben

@@ -20,5 +20,9 @@ nächste Nummer an. Die Eingabe steht in `pakete/<name>/requirements.in`, nie im
 Nummernordner; dort liegen nur `requirements.lock` und `wheels/`.
 Das Skript verweist im Manifest mit
 `requirements: pakete/<name>/<nummer>/requirements.lock` und hat dann kein eigenes
-Lock und kein `wheels/`. Das braucht JanuaPort ab 1.22.0 und den Skript-Läufer ab
-1.5.0. Sage dem Menschen ehrlich: Desktop-Pins können das noch nicht.
+Lock und kein `wheels/`. Das braucht JanuaPort ab 1.22.0 und je nach Ziel den
+Skript-Läufer ab 1.5.0, den Windows-Läufer ab 1.2.0 (Pins aus Git: dazu
+Skript-Läufer ab 1.6.0) oder den Linux-Läufer ab 0.3.1. Pins auf Linux-Servern
+kommen nur aus dem Skript-Speicher; dort importiert ein Mensch das Paket.
+Sage dem Menschen ehrlich: Auf Geräten sind bisher nur reine Python-Pakete belegt,
+keine Pakete mit Binär-Wheels.
