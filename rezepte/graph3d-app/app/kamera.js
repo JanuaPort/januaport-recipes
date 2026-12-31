@@ -2,6 +2,7 @@
 const SICHT = Math.PI / 4;
 const NAH = 1;
 const FERN = 20000;
+const RAND = 0.88;
 
 export function neueKamera() {
   return { ziel: [0, 0, 0], drehung: 0, neigung: 0.35, abstand: 300 };
@@ -16,11 +17,13 @@ export function zoomKamera(k, faktor) {
   k.abstand = Math.max(12, Math.min(8000, k.abstand * faktor));
 }
 
-export function kameraMatrix(k, breite, hoehe) {
+function achsen(k) {
   const cd = Math.cos(k.drehung), sd = Math.sin(k.drehung), cn = Math.cos(k.neigung), sn = Math.sin(k.neigung);
-  const rechts = [cd, 0, -sd];
-  const oben = [-sd * sn, cn, -cd * sn];
-  const zurueck = [sd * cn, sn, cd * cn];
+  return { rechts: [cd, 0, -sd], oben: [-sd * sn, cn, -cd * sn], zurueck: [sd * cn, sn, cd * cn] };
+}
+
+export function kameraMatrix(k, breite, hoehe) {
+  const { rechts, oben, zurueck } = achsen(k);
   const auge = k.ziel.map((v, i) => v + zurueck[i] * k.abstand);
   const f = 1 / Math.tan(SICHT / 2), s = f * hoehe / breite;
   const a = (FERN + NAH) / (NAH - FERN), b = 2 * FERN * NAH / (NAH - FERN);
@@ -55,10 +58,13 @@ export function umfasse(k, ort, plaetze, breite, hoehe) {
     max[j] = Math.max(max[j], ort[i * 3 + j]);
   }
   k.ziel = min.map((v, j) => (v + max[j]) / 2);
-  let r = 0;
-  for (const i of plaetze) r = Math.max(r, Math.hypot(...k.ziel.map((v, j) => ort[i * 3 + j] - v)));
-  const halb = Math.min(SICHT / 2, Math.atan(Math.tan(SICHT / 2) * breite / hoehe));
-  k.abstand = Math.max(60, (r + 6) / Math.sin(halb));
+  // Abstand, bei dem auch der äußerste Punkt in der jetzigen Drehung innerhalb des Randes liegt.
+  const { rechts, oben, zurueck } = achsen(k), tan = Math.tan(SICHT / 2) * RAND;
+  k.abstand = 60;
+  for (const i of plaetze) {
+    const v = k.ziel.map((z, j) => ort[i * 3 + j] - z), laengs = achse => v[0] * achse[0] + v[1] * achse[1] + v[2] * achse[2];
+    k.abstand = Math.max(k.abstand, laengs(zurueck) + Math.max((Math.abs(laengs(oben)) + 8) / tan, (Math.abs(laengs(rechts)) + 8) / (tan * breite / hoehe)));
+  }
 }
 
 // Kleine Knoten bekommen eine größere Trefferfläche. Der vordere gewinnt.

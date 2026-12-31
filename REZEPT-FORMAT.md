@@ -85,8 +85,8 @@ Kürzel aus `Strg+Alt+F1` bis `Strg+Alt+F12` dem Setup-Menüweg am Windows-Gerä
 `pin` und `setup` folgen `[a-z0-9_]{1,48}`, zusätzliche Rechte vergibt das Feld nicht.
 Für Browser-Apps wählen die Rezepte App-Namen aus `[a-z0-9]{1,48}`:
 Der App-Name wird Hostname unter `apps.<Domain>`, wo Unterstriche ungeeignet sind.
-Die Beispiele heißen `steuer` und `monitor`; ihre Rezeptordner bleiben
-`steuer-app` und `monitor-app`. Pin-Bezeichner dürfen weiter Unterstriche tragen.
+Die Beispiele heißen `steuer`, `monitor` und `graph3d`; ihre Rezeptordner bleiben
+`steuer-app`, `monitor-app` und `graph3d-app`. Pin-Bezeichner dürfen weiter Unterstriche tragen.
 `werkzeuge` beschreibt den Bedarf; Rechte kommen vom Träger. `skripte` bindet
 die erlaubten Skript- und Geräte-Pins. Die Beispiele verwenden Browserfenster.
 

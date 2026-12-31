@@ -34,6 +34,7 @@ Jedes Rezept nennt seinen Stand ehrlich, in drei Stufen: **durchdacht** (ausgear
 | Rezept | Ziel | Stand |
 |---|---|---|
 | [`rezepte/steuer-app`](rezepte/steuer-app/REZEPT.md) | Zeitpläne ansehen, an/aus schalten und ein vorhandenes Geräte-Setup über die Steuer-Werkzeuge auslösen. | **Durchdacht.** Kern-Ladeprüfung und Import geprüft; Anlagenbeleg offen. |
+| [`rezepte/graph3d-app`](rezepte/graph3d-app/REZEPT.md) | In 3D sehen, was an den eigenen Use Cases hängt: Integrationen, Karteien, Skripte, Teams. | **Durchdacht.** Kern-Ladeprüfung und Import geprüft; Anlagenbeleg offen. |
 | [`rezepte/monitor-app`](rezepte/monitor-app/REZEPT.md) | Den kuratierten Use-Case-Monitor im Browser lesen. | **Durchdacht.** Kern-Ladeprüfung und Import geprüft; Anlagenbeleg offen. |
 | [`rezepte/drehbuch-desktop-schritt`](rezepte/drehbuch-desktop-schritt/REZEPT.md) | Ein Drehbuch-Agent bereitet in der Kartei vor, ein gepinntes Python-Skript führt den Desktop-Schritt aus und die KI wertet das Kartei-Ergebnis aus. | **Durchdacht.** Stufe 2; gemeinsame Live-Abnahme mit der Anlage offen. |
 | [`rezepte/geo-stichprobe`](rezepte/geo-stichprobe/README.md) | Nennung und Zitat von januaport.ai bei 13 festen Fragen an zwei KI-Suchen als datensparsames Trend-Signal messen. | **Erprobt.** Stufe 2; auf einer Anlage gelaufen (03.11.2026, 13 × 2 Fragen, 26 Kartei-Sätze). |

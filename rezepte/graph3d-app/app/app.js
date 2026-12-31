@@ -1,5 +1,5 @@
 import { callTool } from "./mcp.js";
-import { ARTEN, VERBEN, ladeAnlage, ladeUmfeld, leererGraph, nachbarnVon } from "./graph.js";
+import { ARTEN, VERBEN, ladeAnlage, ladeUmfeld, leererGraph, nachbarnVon, nurLesend } from "./graph.js";
 import { anordnen, ergaenze, neueAnordnung } from "./anordnung.js";
 import { dreheKamera, kameraMatrix, neueKamera, projiziere, trefferAn, umfasse, zoomKamera } from "./kamera.js";
 import { neuerZeichner } from "./zeichner.js";
@@ -63,9 +63,17 @@ function neuZeichnen() {
 
 const ortVon = id => { const i = anordnung.platz.get(id) * 3; return anordnung.ort.subarray(i, i + 3); };
 
-function einpassen() {
-  const plaetze = [...graph.knoten.values()].filter(sichtbar).map(k => anordnung.platz.get(k.id));
+function einpassen(id) {
+  const ziele = id ? [graph.knoten.get(id), ...nachbarnVon(graph, id).map(n => n.knoten)] : [...graph.knoten.values()];
+  const plaetze = ziele.filter(sichtbar).map(k => anordnung.platz.get(k.id));
   umfasse(kamera, anordnung.ort, plaetze, canvas.clientWidth || 1, canvas.clientHeight || 1);
+}
+
+// Die Linie endet am Rand der Knoten, sonst liefe sie über die gezeichnete Kugel.
+function kuerze(e) {
+  const a = ortVon(e.von), b = ortVon(e.nach), l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || 1;
+  const ra = Math.min(0.45, ARTEN[graph.knoten.get(e.von).art].radius * 0.95 / l), rb = Math.min(0.45, ARTEN[graph.knoten.get(e.nach).art].radius * 0.95 / l);
+  return [Array.from(a, (v, i) => v + (b[i] - v) * ra), Array.from(b, (v, i) => v + (a[i] - v) * rb)];
 }
 
 function rechneAnordnung() {
@@ -87,7 +95,7 @@ function bild() {
   if (!zeichne || liste || schmal.matches) return;
   const bewegt = rechneAnordnung();
   if (bewegt && ruhig.matches) { neuZeichnen(); return; }
-  if (folgt) einpassen();
+  if (folgt) einpassen(gewaehlt);
   if (dreht) dreheKamera(kamera, 0.003, 0);
   const breite = canvas.clientWidth, hoehe = canvas.clientHeight, dichte = Math.min(2, devicePixelRatio || 1);
   if (canvas.width !== Math.round(breite * dichte) || canvas.height !== Math.round(hoehe * dichte)) {
@@ -107,7 +115,8 @@ function bild() {
   for (const e of graph.kanten.values()) {
     if (!sichtbar(graph.knoten.get(e.von)) || !sichtbar(graph.knoten.get(e.nach))) continue;
     const an = gewaehlt && (e.von === gewaehlt || e.nach === gewaehlt);
-    kanten.push({ von: ortVon(e.von), nach: ortVon(e.nach), farbe: LINIE, staerke: an ? 1 : stark ? 0.1 : 0.38 });
+    const [von, nach] = kuerze(e);
+    kanten.push({ von, nach, farbe: LINIE, staerke: an ? 1 : stark ? 0.1 : 0.38 });
   }
   zeichne({ knoten, kanten, kamera: matrix, dichte });
   beschrifte(stark, breite, hoehe);
@@ -122,7 +131,7 @@ function beschrifte(stark, breite, hoehe) {
   for (const p of punkte.filter(p => p.vorn && p.x > 0 && p.x < breite && p.y > 0 && p.y < hoehe && (!stark || stark.has(p.id) || p.id === ueber))
     .sort((a, b) => rang(a) - rang(b) || a.tiefe - b.tiefe)) {
     if (n === NAMEN_HOECHSTENS) break;
-    const text = p.knoten.name.length > 34 ? p.knoten.name.slice(0, 33) + "…" : p.knoten.name;
+    const text = rang(p) > 1 && p.knoten.name.length > 34 ? p.knoten.name.slice(0, 33) + "…" : p.knoten.name;
     const w = text.length * (p.id === gewaehlt ? 8.4 : 6.8) + 6, x = Math.max(4, Math.min(breite - w, p.x - w / 2)), y = p.y + p.r * 1.05 + 3;
     const kasten = [x, y, x + w, y + 17];
     if (rang(p) > 1 && belegt.some(b => kasten[0] < b[2] && kasten[2] > b[0] && kasten[1] < b[3] && kasten[3] > b[1])) continue;
@@ -140,6 +149,7 @@ function beschrifte(stark, breite, hoehe) {
 
 function zeigeArten() {
   const anzahl = {};
+  $("filter").hidden = graph.knoten.size === 0;
   for (const k of graph.knoten.values()) anzahl[k.art] = (anzahl[k.art] ?? 0) + 1;
   $("arten").replaceChildren(...Object.keys(ARTEN).filter(art => anzahl[art]).map(art => {
     const haken = el("input", { type: "checkbox", checked: !aus.has(art) });
@@ -172,7 +182,7 @@ function verweis(k) {
 
 function waehle(id) {
   gewaehlt = id;
-  if (id) { kamera.ziel = [...ortVon(id)]; folgt = false; kamera.abstand = Math.min(kamera.abstand, 190); }
+  if (id) folgt = true;
   zeigeAngaben();
   zeigeListe();
   neuZeichnen();
@@ -200,7 +210,7 @@ function zeigeAngaben(meldung = "") {
 
 // --- Laden ---
 
-const rufe = (name, args) => callTool(name, args);
+const rufe = nurLesend(callTool);
 
 function uebernimm() {
   anordnung = ergaenze(anordnung, graph.knoten.keys(), [...graph.kanten.values()]);
@@ -263,7 +273,7 @@ function zeigeStand() {
   const texte = [];
   if (graph.abbruch) texte.push(`Nach drei Fehlern in Folge angehalten: ${graph.abbruch} Fehlt das Recht graph:graph_nachbarn, vergibt es der Betreiber.`);
   if (graph.angehalten) texte.push("Angehalten. Zu sehen ist, was bis dahin geladen war.");
-  if (graph.ohneAntwort && !graph.abbruch) texte.push(`Zu ${plural(graph.ohneAntwort, "Use Case", "Use Cases")} kam keine Antwort. Die Verbindungen fehlen im Bild.`);
+  if (graph.ohneAntwort && !graph.abbruch) texte.push(`Zu ${plural(graph.ohneAntwort, "Use Case", "Use Cases")} kam keine Antwort. Die Verbindungen fehlen im Bild.${graph.kanten.size ? "" : " Vermutlich fehlt das Recht graph:graph_nachbarn. Das vergibt der Betreiber."}`);
   if (graph.abgeschnitten) texte.push("Mindestens eine Antwort war gekürzt: JanuaPort liefert höchstens 500 Verbindungen je Abfrage. Das Bild ist unvollständig.");
   zeigeHinweise(texte);
   $("status").textContent = `${plural(graph.knoten.size, "Objekt", "Objekte")}, ${plural(graph.kanten.size, "Verbindung", "Verbindungen")}.${graph.weitereEbenen ? " Hinter manchen Objekten gibt es weitere Verbindungen." : ""}`;
@@ -306,6 +316,7 @@ function zeigeAnsicht() {
 
 function setzeDrehen(an) {
   dreht = an;
+  if (an) folgt = false;
   $("drehen").setAttribute("aria-pressed", String(an));
   neuZeichnen();
 }

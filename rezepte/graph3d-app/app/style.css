@@ -70,7 +70,8 @@ tr.gewaehlt { background: var(--petrol-hell); }
   header { padding: 1rem; }
   #angaben { grid-row: 2; }
   #leiste { display: none; }
-  #arten { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
+  #arten { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0 1rem; }
   #liste { max-height: none; }
-  th, td { padding: .35rem .6rem; }
+  th, td { padding: .35rem .5rem; }
+  th { font-size: .8rem; overflow-wrap: normal; }
 }

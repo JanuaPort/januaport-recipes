@@ -34,6 +34,7 @@ Every recipe states its status honestly, in three levels: **thought through** (w
 | Recipe | Goal | Status |
 |---|---|---|
 | [`rezepte/steuer-app`](rezepte/steuer-app/REZEPT.md) | View schedules, enable or disable them, and trigger an existing device setup through the control tools. | **Thought through.** Core load and import checks passed; installation evidence pending. |
+| [`rezepte/graph3d-app`](rezepte/graph3d-app/REZEPT.md) | See in 3D what your use cases are connected to: integrations, tables, scripts, teams. | **Thought through.** Core load and import checks passed; installation evidence pending. |
 | [`rezepte/monitor-app`](rezepte/monitor-app/REZEPT.md) | Read the curated use-case monitor in a browser. | **Thought through.** Core load and import checks passed; installation evidence pending. |
 | [`rezepte/drehbuch-desktop-schritt`](rezepte/drehbuch-desktop-schritt/REZEPT.md) | An AI agent prepares work in the Kartei, a pinned Python script performs the desktop step, and the AI evaluates the Kartei result. | **Thought through.** Stage 2; joint live acceptance with the installation pending. |
 | [`rezepte/geo-stichprobe`](rezepte/geo-stichprobe/README.md) | Measure mentions and citations of januaport.ai across 13 fixed questions in two AI search tools; store only a trend signal. | **Tried.** Stage 2; ran on an installation (2026-11-03, 13 × 2 questions, 26 records). |

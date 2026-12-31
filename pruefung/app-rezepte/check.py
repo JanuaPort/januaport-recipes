@@ -33,7 +33,7 @@ def main():
     source_env = dict(os.environ, RECIPE_ROOT=str(ROOT))
     (ROOT / ".arbeit").mkdir(exist_ok=True)
     run([sys.executable, "-m", "unittest", "-v", "test_policy", "test_pack"], HERE, source_env)
-    run(["node", "--test", str(HERE / "mcp.test.mjs")], ROOT)
+    run(["node", "--test", str(HERE / "mcp.test.mjs"), str(HERE / "graph3d.test.mjs")], ROOT)
     if args.mutations:
         for mutation in ("echo", "null", "correlation", "failure", "isError", "deadline", "cleanup", "timer",
                          "name", "args", "wireArgs", "size", "raw", "fetch", "initialize", "string", "responseString", "status", "resultError", "eval", "repeat", "unknown", "duplicate"):
@@ -50,11 +50,11 @@ def main():
     if args.browser:
         run(["node", str(HERE / "browser.mjs")], ROOT)
         if args.mutations:
-            for mutation in ("confirm", "covered", "hint", "text", "read", "repeat"):
+            for mutation in ("confirm", "covered", "hint", "text", "read", "repeat", "graphLabel", "graphPerson"):
                 print("MUTATION Browser " + mutation, flush=True)
                 run(["node", str(HERE / "browser.mjs"), mutation], ROOT, success=False)
             run(["node", str(HERE / "browser.mjs")], ROOT)
-    for name in ("steuer-app", "monitor-app"):
+    for name in ("steuer-app", "monitor-app", "graph3d-app"):
         source = ROOT / "rezepte" / name / "app"
         if not source.is_dir():
             raise SystemExit(f"Quellordner fehlt: {name}")

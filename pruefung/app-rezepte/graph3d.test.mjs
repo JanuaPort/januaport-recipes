@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { test } from "node:test";
-import { ARTEN, VERBEN, fuegeHinzu, ladeAnlage, ladeUmfeld, leererGraph, leseUseCases, nachbarnVon } from "../../rezepte/graph3d-app/app/graph.js";
+import { ARTEN, VERBEN, fuegeHinzu, ladeAnlage, ladeUmfeld, leererGraph, leseUseCases, nachbarnVon, nurLesend } from "../../rezepte/graph3d-app/app/graph.js";
 import { anordnen, neueAnordnung, ergaenze } from "../../rezepte/graph3d-app/app/anordnung.js";
 import { neueKamera, dreheKamera, zoomKamera, projiziere, trefferAn, kameraMatrix, umfasse } from "../../rezepte/graph3d-app/app/kamera.js";
 
@@ -168,10 +168,13 @@ test("Umfassen zeigt alle Punkte im Bild", () => {
   for (const [b, h] of [[1200, 600], [400, 800]]) {
     umfasse(k, ort, [0, 1, 2, 3], b, h);
     const m = kameraMatrix(k, b, h);
+    let weit = 0;
     for (let i = 0; i < 4; i++) {
       const p = projiziere(m, ort.subarray(i * 3, i * 3 + 3), b, h);
       assert.ok(p.vorn && p.x > 0 && p.x < b && p.y > 0 && p.y < h);
+      weit = Math.max(weit, Math.abs(p.x / b - 0.5) * 2, Math.abs(p.y / h - 0.5) * 2);
     }
+    assert.ok(weit > 0.7, `nutzt nur ${weit} der Fläche`);
   }
 });
 
@@ -194,4 +197,17 @@ test("Quellen: kein fremder Server, kein HTML aus Antworten, kein Speichern, nur
   assert.deepEqual(manifest.werkzeuge, ["usecase_list", "graph_nachbarn"]);
   assert.equal(manifest.modus, "b");
   assert.deepEqual(manifest.skripte, []);
+});
+
+test("Die App ruft nur die zwei lesenden Werkzeuge auf, auch bei fremdem Namen", async () => {
+  const gerufen = [], rufe = nurLesend(async name => { gerufen.push(name); return {}; });
+  await rufe("usecase_list", {});
+  await rufe("graph_nachbarn", {});
+  for (const name of ["usecase_delete", "run_control_trigger_setup", "graph_nachbarn ", "", undefined, "constructor"]) await assert.rejects(rufe(name, {}), /ruft die App nicht auf/);
+  assert.deepEqual(gerufen, ["usecase_list", "graph_nachbarn"]);
+});
+
+test("app.js reicht den Werkzeugaufruf nur durch die feste Liste", () => {
+  const quelle = readFileSync(resolve(app, "app.js"), "utf8");
+  assert.deepEqual(quelle.match(/.*callTool.*/g), ['import { callTool } from "./mcp.js";', "const rufe = nurLesend(callTool);"]);
 });

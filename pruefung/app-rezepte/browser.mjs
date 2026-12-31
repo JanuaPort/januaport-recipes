@@ -16,6 +16,7 @@ let setupCovered = true;
 let empty = false;
 let unknown = false;
 let denied = false;
+const boeserName = '<img src=x onerror="window.injected=true"> Rechnungen und Angebote';
 const server = createServer(async (req, res) => {
   try {
     if (req.url === "/mcp") {
@@ -33,13 +34,18 @@ const server = createServer(async (req, res) => {
           { kind: unknown ? "unbekannt" : "setup", name: "start", device: "geraet", pin: "beispiel_lauf", covered: setupCovered }
         ] };
         if (input.params.name === "usecase_monitor") value = [{ name: '<img src="x" onerror="window.injected=true">', green: 2, red: 1, waiting: 0, paused: false, last_error: "<b>Hinweis</b>", assumption: "Annahme", notices: [] }];
+        if (input.params.name === "usecase_list") value = { usecases: [{ id: "u1", name: boeserName, verantwortlich: "PERSONENKANARIE" }] };
+        if (input.params.name === "graph_nachbarn") value = {
+          knoten: [{ art: "usecase", schluessel: "u1", name: boeserName }, { art: "integration", schluessel: "erp", name: "erp" }, { art: "verantwortung", schluessel: "u1", name: "PERSONENKANARIE" }],
+          kanten: [{ von: "usecase:u1", art: "tag", nach: "integration:erp", konfidenz: 1 }, { von: "usecase:u1", art: "verantwortlich", nach: "verantwortung:u1", konfidenz: 1 }], gekuerzt: false
+        };
         result = denied ? { isError: true, content: [] } : { structuredContent: value };
       }
       res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ jsonrpc: "2.0", id: input.id, result }));
       return;
     }
     const path = decodeURIComponent(req.url.split("?")[0]);
-    if (!/^\/(steuer|monitor)\/(index\.html|app\.js|mcp\.js|style\.css)$/.test(path)) { res.writeHead(404).end(); return; }
+    if (!/^\/(steuer|monitor|graph3d)\/(index\.html|[a-z]+\.js|style\.css)$/.test(path)) { res.writeHead(404).end(); return; }
     const [name, file] = path.slice(1).split("/");
     let body = await readFile(join(root, "rezepte", name + "-app", "app", file), "utf8");
     if (mutation === "confirm" && name === "steuer" && file === "app.js") body = body.replace("pending = { tool, args };", "pending = { tool, args }; callTool(tool, args);");
@@ -47,6 +53,8 @@ const server = createServer(async (req, res) => {
     if (mutation === "hint" && name === "steuer" && file === "app.js") body = body.replace("if (blocked) status.textContent", "if (true) status.textContent");
     if (mutation === "text" && name === "monitor" && file === "app.js") body = body.replace("title.textContent = view.name;", "title.innerHTML = view.name;");
     if (mutation === "read" && name === "monitor" && file === "app.js") body = body.replace('callTool("usecase_monitor", args)', 'callTool("run_control_trigger_setup", args)');
+    if (mutation === "graphLabel" && name === "graph3d" && file === "app.js") body = body.replace("span.textContent = text;", "span.innerHTML = text;");
+    if (mutation === "graphPerson" && name === "graph3d" && file === "graph.js") body = body.replace("export const ARTEN = Object.freeze({", 'export const ARTEN = Object.freeze({ verantwortung: { name: "Person", mehrzahl: "Personen", gruppe: "zugang", form: "kugel", radius: 3 },').replace("export const VERBEN = Object.freeze({", 'export const VERBEN = Object.freeze({ verantwortlich: { von: "Person", nach: "Person" },');
     if (mutation === "repeat" && name === "steuer" && file === "app.js") body = body.replace("await callTool(command.tool, command.args);", "await callTool(command.tool, command.args); await callTool(command.tool, command.args);");
     res.writeHead(200, { "Content-Type": ({ ".js": "text/javascript", ".css": "text/css", ".html": "text/html" })[extname(file)] }).end(body);
   } catch (error) { res.writeHead(500).end(error.message); }
@@ -54,7 +62,7 @@ const server = createServer(async (req, res) => {
 await new Promise(done => server.listen(0, "127.0.0.1", done));
 const base = `http://127.0.0.1:${server.address().port}`;
 const profile = await mkdtemp(join(root, ".arbeit", "browser-"));
-const child = spawn(edge, ["--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank"], { windowsHide: true, stdio: "ignore" });
+const child = spawn(edge, ["--headless=new", "--disable-gpu", "--enable-unsafe-swiftshader", ...(process.getuid?.() === 0 ? ["--no-sandbox"] : []), "--no-first-run", "--no-default-browser-check", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank"], { windowsHide: true, stdio: "ignore" });
 let socket;
 let browser;
 let sequence = 0;
@@ -166,7 +174,34 @@ try {
   assert.equal(await evaluate('!!window.injected'), false);
   assert.deepEqual(seen, [{ name: "usecase_monitor", arguments: { days: 7 } }]);
   assert.equal(await evaluate('document.querySelectorAll("button").length'), 1);
-  console.log("PASS: Browser-Bestätigung, Abbrechen, Einfachversand, Deckung, Abweisung, Monitor-Lesen und Textdarstellung");
+  seen.length = 0;
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await page("graph3d");
+  await until(() => evaluate('document.querySelector("#halt").hidden && document.querySelectorAll("#namen span").length > 1'));
+  assert.equal(await evaluate('document.querySelector("#status").textContent'), "2 Objekte, 1 Verbindung.", "Falsche Objekte im Bild");
+  assert.deepEqual(seen, [{ name: "usecase_list", arguments: {} }, { name: "graph_nachbarn", arguments: { knoten: "usecase:u1", tiefe: 1 } }]);
+  assert.equal(await evaluate('[...document.querySelectorAll("#namen span")].some(s => s.textContent.startsWith("<img src=x"))'), true, "Name fehlt im Bild oder wurde HTML");
+  await pause(2500);
+  const ueber = await evaluate('(() => { const r = [...document.querySelectorAll("#namen span")].find(s => s.textContent.startsWith("<img")).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y - 14 }; })()');
+  await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", ...ueber });
+  await until(() => evaluate(`[...document.querySelectorAll("#namen span")].some(s => s.textContent === ${JSON.stringify(boeserName)})`));
+  for (const type of ["mousePressed", "mouseReleased"]) await cdp("Input.dispatchMouseEvent", { type, ...ueber, button: "left", clickCount: 1 });
+  await until(() => evaluate(`document.querySelector("#angaben h2")?.textContent === ${JSON.stringify(boeserName)}`));
+  await click("#als-liste");
+  assert.equal(await evaluate(`[...document.querySelectorAll("#zeilen button")].some(s => s.textContent === ${JSON.stringify(boeserName)})`), true, "Name fehlt in der Liste");
+  assert.equal(await evaluate('document.querySelectorAll("img, a").length'), 0, "Antwort als HTML ausgeführt");
+  assert.equal(await evaluate('!!window.injected'), false);
+  assert.equal(await evaluate('document.body.textContent.includes("PERSONENKANARIE")'), false, "Person sichtbar");
+  denied = true;
+  await click("#refresh");
+  await until(() => evaluate('document.querySelector("#status").textContent === "Nicht geladen."'));
+  assert.equal(await evaluate('document.querySelectorAll("#zeilen button").length'), 0, "Ohne Recht bleibt etwas stehen");
+  denied = false;
+  await cdp("Page.addScriptToEvaluateOnNewDocument", { source: "HTMLCanvasElement.prototype.getContext = () => null;" });
+  await page("graph3d");
+  await until(() => evaluate('document.querySelectorAll("#zeilen button").length === 2'));
+  assert.equal(await evaluate('document.querySelector("#buehne").hidden && !document.querySelector("#liste").hidden'), true, "Ohne WebGL keine Liste");
+  console.log("PASS: Browser-Bestätigung, Abbrechen, Einfachversand, Deckung, Abweisung, Monitor-Lesen, 3D-Bild, Ersatzliste und Textdarstellung");
 } catch (error) {
   console.error((error.code === "ERR_ASSERTION" ? "FAIL: " : "ERROR: ") + error.message);
   process.exitCode = 1;

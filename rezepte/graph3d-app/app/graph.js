@@ -43,6 +43,16 @@ export function leererGraph() {
 }
 
 // Die Liste trägt Steckbriefe mit Namen von Menschen. Davon bleiben nur ID und Name des Use Case.
+// Die App-Sitzung darf alles, was die Person darf. Darum steht hier fest, was die App aufruft.
+const LESEND = Object.freeze(["usecase_list", "graph_nachbarn"]);
+
+export function nurLesend(rufe) {
+  return (name, args) => {
+    if (!LESEND.includes(name)) return Promise.reject(new Error("Dieses Werkzeug ruft die App nicht auf."));
+    return rufe(name, args);
+  };
+}
+
 export function leseUseCases(antwort) {
   if (!Array.isArray(antwort?.usecases)) throw new Error("Unerwartete Antwort der Use-Case-Liste.");
   return antwort.usecases.filter(u => istText(u?.id) && istText(u?.name)).map(u => ({ id: u.id, name: u.name }));
