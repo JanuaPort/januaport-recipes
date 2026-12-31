@@ -1,0 +1,8 @@
+{
+  "name": "graph3d",
+  "fenster": "browser",
+  "modus": "b",
+  "teams": [],
+  "werkzeuge": ["usecase_list", "graph_nachbarn"],
+  "skripte": []
+}

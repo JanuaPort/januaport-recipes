@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Zusammenhänge in 3D</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Zusammenhänge in 3D</h1>
+    <p id="status" role="status">Noch nichts geladen.</p>
+  </div>
+  <form id="laden">
+    <label for="tiefe">Umfang</label>
+    <select id="tiefe">
+      <option value="1">Direkte Verbindungen</option>
+      <option value="2">Mit weiterer Ebene (dauert länger)</option>
+    </select>
+    <button id="refresh" type="submit" class="haupt">Neu laden</button>
+    <button id="halt" type="button" hidden>Anhalten</button>
+  </form>
+  <progress id="fortschritt" hidden aria-label="Ladefortschritt"></progress>
+</header>
+<div id="hinweise" hidden></div>
+<main>
+  <section id="auswahl" aria-label="Suche und Filter">
+    <label for="suche">Objekt suchen</label>
+    <input id="suche" type="search" autocomplete="off" placeholder="Name">
+    <fieldset>
+      <legend>Arten zeigen</legend>
+      <div id="arten"></div>
+    </fieldset>
+  </section>
+  <section id="mitte" aria-label="Darstellung">
+    <div id="leiste">
+      <div role="group" aria-label="Ansicht">
+        <button id="als-bild" type="button" aria-pressed="true">Bild</button>
+        <button id="als-liste" type="button" aria-pressed="false">Liste</button>
+      </div>
+      <div id="kamera" role="group" aria-label="Bild bewegen">
+        <button id="drehen" type="button" aria-pressed="false">Drehen</button>
+        <button id="weiter" type="button" aria-label="Verkleinern">−</button>
+        <button id="naeher" type="button" aria-label="Vergrößern">+</button>
+        <button id="alles" type="button">Ganz einpassen</button>
+      </div>
+    </div>
+    <div id="buehne">
+      <canvas id="bild" tabindex="0" role="img" aria-label="Räumliches Bild der Verbindungen. Dieselben Angaben stehen unter Liste." aria-describedby="tasten"></canvas>
+      <div id="namen" aria-hidden="true"></div>
+      <p id="leer" hidden></p>
+    </div>
+    <p id="tasten">Ziehen dreht, Mausrad vergrößert, Klick wählt. Tasten: Pfeile, Plus, Minus, 0 passt ein.</p>
+    <div id="liste" hidden>
+      <p id="nur-liste" hidden></p>
+      <table>
+        <thead><tr><th scope="col">Name</th><th scope="col">Art</th><th scope="col" class="zahl">Verbindungen</th></tr></thead>
+        <tbody id="zeilen"></tbody>
+      </table>
+    </div>
+    <p id="fehlt">Fehlt hier eine Verbindung, heißt das nicht, dass es keine gibt. Zu sehen ist nur, was Ihr Zugang lesen darf und was an einem Ihrer Use Cases hängt.</p>
+  </section>
+  <aside id="angaben" aria-label="Angaben zum Objekt" tabindex="-1">
+    <p class="leise">Wählen Sie ein Objekt im Bild oder in der Liste.</p>
+  </aside>
+</main>
+</body>
+</html>
